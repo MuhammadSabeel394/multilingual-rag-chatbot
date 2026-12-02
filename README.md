@@ -2,7 +2,11 @@
 
 A chat app that answers questions from your own documents, listens and speaks in many languages, remembers every conversation, and can generate images. Built with FastAPI, PostgreSQL (pgvector) and Groq. The web page is plain HTML and JavaScript served by the backend, so there is no frontend build step.
 
-<!-- Add a screenshot or short GIF here, for example: ![Demo](docs/demo.gif) -->
+## Screenshots
+
+![Chat answering from a document with cited sources](docs/screenshot-1.png)
+![Voice input and spoken reply](docs/screenshot-2.png)
+![image generate by chatbot](docs/screenshot-3.png)
 
 ## Features
 
@@ -51,8 +55,8 @@ Browser ──► FastAPI ──► Groq (chat, Whisper)
 ### 1. Get the code
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/YOUR_REPO.git
-cd YOUR_REPO
+git clone https://github.com/MuhammadSabeel394/multilingual-rag-chatbot.git
+cd multilingual-rag-chatbot
 ```
 
 ### 2. Create a database
