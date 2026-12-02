@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Document Chat</title>
+<style>
+  :root {
+    --bg: #eef2f4;
+    --side: #e1e9ed;
+    --panel: #ffffff;
+    --ink: #14262e;
+    --muted: #5b6f78;
+    --line: #d3dde2;
+    --accent: #0d6e86;
+    --accent-dark: #0a566a;
+    --rec: #d6453d;
+    --font: "Segoe UI", system-ui, -apple-system, "Noto Sans", "Noto Naskh Arabic", "Noto Nastaliq Urdu", Tahoma, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: var(--font); background: var(--bg); color: var(--ink); font-size: 16px; line-height: 1.55; }
+  button, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .app { display: grid; grid-template-columns: 280px 1fr; height: 100%; }
+
+  /* sidebar */
+  .side { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .side h1 { font-size: 17px; margin: 0; padding: 18px 18px 10px; font-weight: 650; letter-spacing: .01em; }
+  .new { margin: 4px 14px 12px; padding: 10px 12px; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 8px; font-weight: 600; }
+  .new:hover { background: var(--accent-dark); }
+  .list { flex: 1; overflow-y: auto; padding: 0 8px; min-height: 0; }
+  .item { display: flex; align-items: center; gap: 4px; border-radius: 8px; padding: 0 4px 0 0; }
+  .item:hover, .item.on { background: #fff; }
+  .item .t { flex: 1; text-align: start; background: none; border: 0; padding: 9px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item.on .t { font-weight: 600; }
+  .item .x { border: 0; background: none; color: var(--muted); border-radius: 6px; width: 28px; height: 28px; opacity: 0; }
+  .item:hover .x, .item .x:focus-visible { opacity: 1; }
+  .item .x:hover { color: var(--rec); }
+  .side-foot { padding: 12px 14px 16px; border-top: 1px solid var(--line); }
+  .side-foot label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .side-foot select { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+
+  /* main */
+  .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .top { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .top h2 { margin: 0; font-size: 16px; font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .menu { display: none; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 6px 10px; }
+  .toggle { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); cursor: pointer; }
+
+  .scroll { flex: 1; overflow-y: auto; padding: 24px 20px 8px; min-height: 0; }
+  .col { max-width: 760px; margin: 0 auto; }
+  .empty { margin: 14vh auto 0; max-width: 520px; text-align: center; }
+  .empty h3 { font-size: 26px; margin: 0 0 10px; font-weight: 650; }
+  .empty p { color: var(--muted); margin: 0; }
+
+  .msg { margin: 0 0 22px; }
+  .msg.user { display: flex; justify-content: flex-end; }
+  .msg.user .body { background: var(--accent); color: #fff; padding: 10px 15px; border-radius: 16px 16px 4px 16px; max-width: 85%; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg.assistant .body { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg .body code { background: #e6edf0; padding: 1px 5px; border-radius: 4px; font-size: .92em; }
+  .msg .body pre { background: #14262e; color: #e9f1f4; padding: 12px 14px; border-radius: 8px; overflow-x: auto; white-space: pre; }
+  .msg .body pre code { background: none; padding: 0; }
+  .tools { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+  .say { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 3px 12px; font-size: 13px; color: var(--muted); }
+  .say:hover { color: var(--accent); border-color: var(--accent); }
+  details.src { font-size: 13px; color: var(--muted); }
+  details.src summary { cursor: pointer; }
+  details.src div { margin-top: 6px; padding: 8px 10px; background: #fff; border: 1px solid var(--line); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .err { color: var(--rec); }
+  .msg .gen { display: block; max-width: 100%; border-radius: 12px; border: 1px solid var(--line); }
+  .round.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* composer */
+  .composer { padding: 8px 20px 18px; }
+  .docs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 2px 4px 2px 12px; font-size: 13px; max-width: 260px; }
+  .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip button { border: 0; background: none; color: var(--muted); width: 22px; height: 22px; border-radius: 50%; }
+  .chip button:hover { color: var(--rec); }
+  .box { display: flex; align-items: flex-end; gap: 8px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 8px; }
+  .box:focus-within { border-color: var(--accent); }
+  .box textarea { flex: 1; border: 0; resize: none; outline: none; background: none; padding: 8px 6px; max-height: 160px; min-height: 24px; }
+  .round { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; flex: none; position: relative; }
+  .round:hover { border-color: var(--accent); color: var(--accent); }
+  .send { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .send:hover { background: var(--accent-dark); color: #fff; }
+  .round:disabled { opacity: .45; cursor: default; }
+
+  /* the one memorable element: a mic whose ring follows your voice */
+  .mic.rec { background: var(--rec); border-color: var(--rec); color: #fff; }
+  .mic.rec::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid var(--rec); transform: scale(calc(1 + var(--lvl, 0) * 1.4)); opacity: .55; transition: transform .08s linear; }
+  .status { min-height: 20px; font-size: 13px; color: var(--muted); text-align: center; padding-top: 6px; }
+
+  @media (max-width: 760px) {
+    .app { grid-template-columns: 1fr; }
+    .side { position: fixed; inset: 0 auto 0 0; width: 280px; z-index: 5; transform: translateX(-100%); transition: transform .2s; }
+    .side.open { transform: none; box-shadow: 0 0 40px rgba(0,0,0,.25); }
+    .menu { display: block; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side" id="side">
+    <h1>Document Chat</h1>
+    <button class="new" id="newBtn">New chat</button>
+    <div class="list" id="list"></div>
+    <div class="side-foot">
+      <label for="model">Model</label>
+      <select id="model"></select>
+    </div>
+  </aside>
+
+  <section class="main">
+    <header class="top">
+      <button class="menu" id="menuBtn" aria-label="Open chats">Chats</button>
+      <h2 id="title">New chat</h2>
+      <label class="toggle"><input type="checkbox" id="autoSpeak"> Read replies aloud</label>
+    </header>
+
+    <div class="scroll" id="scroll"><div class="col" id="msgs"></div></div>
+
+    <div class="composer"><div class="col">
+      <div class="docs" id="docs"></div>
+      <div class="box">
+        <button class="round" id="attach" title="Attach PDF, DOCX or TXT" aria-label="Attach a document">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.5 12.5 21a5.5 5.5 0 0 1-8-8L13 4.5a3.7 3.7 0 0 1 5.3 5.3l-8.5 8.5a1.9 1.9 0 0 1-2.7-2.7l7.8-7.8"/></svg>
+        </button>
+        <input type="file" id="file" accept=".pdf,.docx,.txt,.md" multiple hidden>
+        <textarea id="input" rows="1" placeholder="Type a message, or press the mic and speak" dir="auto"></textarea>
+        <button class="round" id="imgMode" title="Image mode: describe a picture to create" aria-label="Toggle image mode" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-9 9"/></svg>
+        </button>
+        <button class="round mic" id="mic" title="Speak" aria-label="Record a voice message">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
+        <button class="round send" id="send" title="Send" aria-label="Send message">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </div>
+      <div class="status" id="status" role="status"></div>
+    </div></div>
+  </section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { id: null, busy: false, docs: [], audio: null };
+
+/* ---------- helpers ---------- */
+async function api(path, opts = {}) {
+  const res = await fetch(path, opts);
+  if (!res.ok) {
+    let msg = res.statusText;
+    try { msg = (await res.json()).detail || msg; } catch {}
+    throw new Error(msg);
+  }
+  return res;
+}
+const json = (body, method = "POST") => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const setStatus = (t) => { $("status").textContent = t || ""; };
+const scrollDown = () => { $("scroll").scrollTop = $("scroll").scrollHeight; };
+
+function escapeHtml(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function render(text) {
+  let h = escapeHtml(text).replace(/【[^】]*】/g, "");
+  h = h.replace(/```(?:\w+)?\n?([\s\S]*?)```/g, (_, c) => `<pre><code>${c}</code></pre>`);
+  h = h.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+  h = h.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+  h = h.replace(/(^|[^*\w])\*([^*\n]+)\*(?![*\w])/g, "$1<em>$2</em>");
+  h = h.replace(/^#{1,6}\s+(.+)$/gm, "<strong>$1</strong>");
+  h = h.replace(/^\s*[-*]\s+/gm, "\u2022 ");
+  return h;
+}
+
+/* ---------- conversations ---------- */
+async function loadList() {
+  const rows = await (await api("/api/conversations")).json();
+  const list = $("list");
+  list.innerHTML = "";
+  rows.forEach((c) => {
+    const row = document.createElement("div");
+    row.className = "item" + (c.id === state.id ? " on" : "");
+    const t = document.createElement("button");
+    t.className = "t"; t.textContent = c.title; t.dir = "auto";
+    t.onclick = () => { openConversation(c.id); $("side").classList.remove("open"); };
+    const x = document.createElement("button");
+    x.className = "x"; x.textContent = "✕"; x.setAttribute("aria-label", "Delete chat");
+    x.onclick = async () => {
+      if (!confirm("Delete this chat and its documents?")) return;
+      await api(`/api/conversations/${c.id}`, { method: "DELETE" });
+      if (c.id === state.id) newChat();
+      loadList();
+    };
+    row.append(t, x);
+    list.append(row);
+  });
+}
+
+function newChat() {
+  state.id = null; state.docs = [];
+  $("title").textContent = "New chat";
+  renderDocs(); showEmpty(); loadList();
+}
+
+function showEmpty() {
+  $("msgs").innerHTML = `<div class="empty"><h3>Ask anything, in any language</h3>
+    <p>Attach a PDF, Word or text file to ask questions about it, or press the mic and speak.</p></div>`;
+}
+
+async function openConversation(id) {
+  const c = await (await api(`/api/conversations/${id}`)).json();
+  state.id = c.id; state.docs = c.documents;
+  $("title").textContent = c.title;
+  if (c.model && [...$("model").options].some((o) => o.value === c.model)) $("model").value = c.model;
+  $("msgs").innerHTML = "";
+  if (!c.messages.length) showEmpty();
+  c.messages.forEach((m) => addMessage(m.role, m.content, m.sources));
+  renderDocs(); scrollDown(); loadList();
+}
+
+async function ensureConversation() {
+  if (state.id) return;
+  const c = await (await api("/api/conversations", json({ model: $("model").value }))).json();
+  state.id = c.id;
+}
+
+/* ---------- messages ---------- */
+function addMessage(role, content, sources = []) {
+  if ($("msgs").querySelector(".empty")) $("msgs").innerHTML = "";
+  const wrap = document.createElement("div");
+  wrap.className = "msg " + role;
+  const body = document.createElement("div");
+  body.className = "body"; body.dir = "auto";
+  const im = role === "assistant" && content.match(/^\[\[image:([0-9a-f-]+)\]\]$/);
+  if (im) {
+    const img = document.createElement("img");
+    img.className = "gen"; img.alt = "Generated image"; img.src = `/api/images/${im[1]}`;
+    body.append(img);
+  } else if (role === "assistant") body.innerHTML = render(content);
+  else body.textContent = content;
+  wrap.append(body);
+  if (role === "assistant") { wrap._body = body; if (!im) { wrap._text = content; decorate(wrap, sources); } }
+  $("msgs").append(wrap);
+  scrollDown();
+  return wrap;
+}
+
+function decorate(wrap, sources) {
+  wrap.querySelector(".tools")?.remove();
+  if (!wrap._text) return;
+  const tools = document.createElement("div");
+  tools.className = "tools";
+  const say = document.createElement("button");
+  say.className = "say"; say.textContent = "Listen";
+  say.onclick = () => speak(wrap._text, null, say);
+  tools.append(say);
+  if (sources && sources.length) {
+    const d = document.createElement("details");
+    d.className = "src";
+    d.innerHTML = `<summary>${sources.length} source${sources.length > 1 ? "s" : ""}</summary>`;
+    sources.forEach((s, i) => {
+      const p = document.createElement("div");
+      p.dir = "auto";
+      p.textContent = `[${i + 1}] ${s.filename}${s.page ? ", page " + s.page : ""}\n${s.text}`;
+      d.append(p);
+    });
+    tools.append(d);
+  }
+  wrap.append(tools);
+}
+
+async function send(text, spokenLang = null) {
+  text = (text || "").trim();
+  if (!text || state.busy) return;
+  state.busy = true; $("send").disabled = true;
+  setStatus("");
+  try {
+    await ensureConversation();
+    addMessage("user", text);
+    const wrap = addMessage("assistant", "");
+    wrap._body.textContent = "…";
+    const res = await api(`/api/conversations/${state.id}/chat`,
+      json({ message: text, model: $("model").value, spoken_language: spokenLang }));
+
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "", answer = "", sources = [];
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const events = buf.split("\n\n");
+      buf = events.pop();
+      for (const ev of events) {
+        if (!ev.startsWith("data: ")) continue;
+        const d = JSON.parse(ev.slice(6));
+        if (d.type === "sources") sources = d.sources;
+        else if (d.type === "token") { answer += d.text; wrap._body.innerHTML = render(answer); scrollDown(); }
+        else if (d.type === "error") { wrap._body.innerHTML += `<div class="err">${escapeHtml(d.message)}</div>`; }
+        else if (d.type === "done") $("title").textContent = d.title;
+      }
+    }
+    wrap._text = answer;
+    decorate(wrap, sources);
+    loadList();
+    if (answer && ($("autoSpeak").checked || spokenLang)) speak(answer, spokenLang);
+  } catch (e) {
+    setStatus("Could not send: " + e.message);
+  } finally {
+    state.busy = false; $("send").disabled = false;
+  }
+}
+
+/* ---------- documents ---------- */
+function renderDocs() {
+  const box = $("docs");
+  box.innerHTML = "";
+  state.docs.forEach((d) => {
+    const chip = document.createElement("div");
+    chip.className = "chip";
+    chip.innerHTML = `<span></span><button aria-label="Remove document">✕</button>`;
+    chip.querySelector("span").textContent = d.filename;
+    chip.querySelector("button").onclick = async () => {
+      await api(`/api/conversations/${state.id}/documents/${d.id}`, { method: "DELETE" });
+      state.docs = state.docs.filter((x) => x.id !== d.id);
+      renderDocs();
+    };
+    box.append(chip);
+  });
+}
+
+$("attach").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const files = [...$("file").files];
+  $("file").value = "";
+  if (!files.length) return;
+  try {
+    await ensureConversation();
+    setStatus("Reading and indexing your document…");
+    const form = new FormData();
+    files.forEach((f) => form.append("files", f));
+    const r = await (await api(`/api/conversations/${state.id}/documents`, { method: "POST", body: form })).json();
+    state.docs.push(...r.documents);
+    renderDocs(); loadList();
+    setStatus(r.errors.length ? r.errors.join(" | ") : `${r.documents.length} document(s) ready. Ask a question about them.`);
+  } catch (e) { setStatus("Upload failed: " + e.message); }
+};
+
+/* ---------- voice ---------- */
+async function speak(text, lang, btn) {
+  if (state.audio) { state.audio.pause(); state.audio = null; if (btn && btn.textContent === "Stop") { btn.textContent = "Listen"; return; } }
+  try {
+    if (btn) btn.textContent = "Loading…";
+    const res = await api("/api/voice/speak", json({ text, language: lang }));
+    const url = URL.createObjectURL(await res.blob());
+    const audio = new Audio(url);
+    state.audio = audio;
+    if (btn) btn.textContent = "Stop";
+    audio.onended = audio.onpause = () => { if (btn) btn.textContent = "Listen"; URL.revokeObjectURL(url); };
+    await audio.play();
+  } catch (e) {
+    if (btn) btn.textContent = "Listen";
+    setStatus("Could not play audio: " + e.message);
+  }
+}
+
+let rec = null;
+$("mic").onclick = async () => {
+  if (rec) { rec.stop(); return; }
+  if (state.busy) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mr = new MediaRecorder(stream);
+    const chunks = [];
+    const ctx = new AudioContext();
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 256;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    const data = new Uint8Array(analyser.fftSize);
+    let raf;
+    const tick = () => {
+      analyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (const v of data) sum += ((v - 128) / 128) ** 2;
+      $("mic").style.setProperty("--lvl", Math.min(1, Math.sqrt(sum / data.length) * 4).toFixed(2));
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+    mr.ondataavailable = (e) => chunks.push(e.data);
+    mr.onstop = async () => {
+      cancelAnimationFrame(raf); ctx.close();
+      stream.getTracks().forEach((t) => t.stop());
+      $("mic").classList.remove("rec"); $("mic").style.removeProperty("--lvl");
+      rec = null;
+      const blob = new Blob(chunks, { type: mr.mimeType });
+      if (blob.size < 1500) { setStatus("That was too short. Press the mic, speak, then press it again."); return; }
+      setStatus("Listening to what you said…");
+      try {
+        const form = new FormData();
+        form.append("file", blob, "voice.webm");
+        const r = await (await api("/api/voice/transcribe", { method: "POST", body: form })).json();
+        if (!r.text) { setStatus("I could not hear any speech. Try again closer to the mic."); return; }
+        setStatus("");
+        send(r.text, r.language || "en");
+      } catch (e) { setStatus("Transcription failed: " + e.message); }
+    };
+    mr.start();
+    rec = mr;
+    $("mic").classList.add("rec");
+    setStatus("Recording. Press the mic again when you finish.");
+  } catch (e) {
+    setStatus("Microphone is not available: " + e.message);
+  }
+};
+
+/* ---------- image mode ---------- */
+// Detects requests like "generate a picture of..." or "tasveer bana do" so image mode need not be switched on
+const IMG_INTENT = /\b(generate|create|make|draw|paint|design|produce)\b[^.?!]{0,40}\b(image|picture|photo|pic|illustration|drawing|painting|logo|wallpaper|poster)\b|\b(image|picture|photo|tasveer|tasweer|tasvir)\b[^.?!]{0,30}\b(bana|banao|banado|generate)\b|تصویر[^.?!]{0,30}(بنا|جنریٹ)/i;
+let imageMode = false;
+$("imgMode").onclick = () => {
+  imageMode = !imageMode;
+  $("imgMode").classList.toggle("on", imageMode);
+  $("imgMode").setAttribute("aria-pressed", imageMode);
+  $("input").placeholder = imageMode ? "Describe the picture you want, in any language"
+                                     : "Type a message, or press the mic and speak";
+};
+
+async function makeImage(text) {
+  text = (text || "").trim();
+  if (!text || state.busy) return;
+  state.busy = true; $("send").disabled = true; setStatus("");
+  let wrap;
+  try {
+    await ensureConversation();
+    addMessage("user", text);
+    wrap = addMessage("assistant", "");
+    wrap._body.textContent = "Creating your image. This can take up to a minute.";
+    const r = await (await api(`/api/conversations/${state.id}/image`,
+      json({ prompt: text, model: $("model").value }))).json();
+    wrap._body.innerHTML = "";
+    const img = document.createElement("img");
+    img.className = "gen"; img.alt = r.prompt; img.src = `/api/images/${r.id}`;
+    img.onload = scrollDown;
+    wrap._body.append(img);
+    $("title").textContent = r.title;
+    loadList();
+  } catch (e) {
+    if (wrap) { wrap._body.innerHTML = ""; const d = document.createElement("div"); d.className = "err"; d.textContent = e.message; wrap._body.append(d); }
+    else setStatus("Could not create image: " + e.message);
+  } finally {
+    state.busy = false; $("send").disabled = false;
+  }
+}
+
+/* ---------- wiring ---------- */
+$("send").onclick = () => { const v = $("input").value; $("input").value = ""; autoGrow(); (imageMode || IMG_INTENT.test(v)) ? makeImage(v) : send(v); };
+$("input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("send").click(); }
+});
+function autoGrow() { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; }
+$("input").addEventListener("input", autoGrow);
+$("newBtn").onclick = () => { newChat(); $("side").classList.remove("open"); };
+$("menuBtn").onclick = () => $("side").classList.toggle("open");
+$("autoSpeak").checked = localStorage.getItem("autoSpeak") === "1";
+$("autoSpeak").onchange = (e) => localStorage.setItem("autoSpeak", e.target.checked ? "1" : "0");
+
+(async function init() {
+  showEmpty();
+  try {
+    const m = await (await api("/api/models")).json();
+    $("model").innerHTML = m.models.map((x) => `<option>${x}</option>`).join("");
+    if (m.models.includes(m.default)) $("model").value = m.default;
+  } catch (e) { setStatus("Could not load models: " + e.message); }
+  loadList();
+})();
+</script>
+</body>
+</html>
